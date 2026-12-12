@@ -8,6 +8,7 @@ class FeedQuery {
     this.modelIds = const <String>[],
     this.excludeTags = const <String>[],
     this.excludeCategories = const <String>[],
+    this.sort = SearchSort.newest,
   });
 
   const FeedQuery.latest() : this._(FeedKind.latest, '');
@@ -23,6 +24,7 @@ class FeedQuery {
     List<String> modelIds = const <String>[],
     List<String> excludeTags = const <String>[],
     List<String> excludeCategories = const <String>[],
+    SearchSort sort = SearchSort.newest,
   }) : this._(
           FeedKind.search,
           value,
@@ -31,6 +33,7 @@ class FeedQuery {
           modelIds: modelIds,
           excludeTags: excludeTags,
           excludeCategories: excludeCategories,
+          sort: sort,
         );
 
   const FeedQuery.tag(String tag) : this._(FeedKind.tag, tag);
@@ -47,6 +50,9 @@ class FeedQuery {
 
   /// Category slugs dropped the same way, from the same popup fragment.
   final List<String> excludeCategories;
+
+  /// Server-side ordering; ignored by the home feeds, which have their own kind.
+  final SearchSort sort;
 
   bool get hasExcludes =>
       excludeTags.isNotEmpty || excludeCategories.isNotEmpty;
@@ -112,6 +118,7 @@ class FeedQuery {
       final params = <String>[
         ...filters,
         if (page > 1) 'from_videos=${(page - 1) * 24}',
+        if (sort != SearchSort.newest) 'sort_by=${sort.param}',
       ];
       if (params.isEmpty) return '/search/';
       return '/search/?${params.join('&')}';
@@ -119,7 +126,11 @@ class FeedQuery {
 
     final keywordPath = '${words.map(Uri.encodeComponent).join('+')}/';
     final pagePart = page <= 1 ? '' : '$page/';
-    final params = <String>[...filters, 'q='];
+    final params = <String>[
+      ...filters,
+      'q=',
+      if (sort != SearchSort.newest) 'sort_by=${sort.param}',
+    ];
     return '/search/$keywordPath$pagePart?${params.join('&')}';
   }
 
@@ -132,7 +143,8 @@ class FeedQuery {
         _sameList(other.categoryIds, categoryIds) &&
         _sameList(other.modelIds, modelIds) &&
         _sameList(other.excludeTags, excludeTags) &&
-        _sameList(other.excludeCategories, excludeCategories);
+        _sameList(other.excludeCategories, excludeCategories) &&
+        other.sort == sort;
   }
 
   @override
@@ -144,12 +156,14 @@ class FeedQuery {
         Object.hashAll(modelIds),
         Object.hashAll(excludeTags),
         Object.hashAll(excludeCategories),
+        sort,
       );
 
   @override
   String toString() => 'FeedQuery(${kind.name}, "$value", '
       'tags: $tagIds, cats: $categoryIds, models: $modelIds, '
-      'exclude: $excludeTags, excludeCats: $excludeCategories)';
+      'exclude: $excludeTags, excludeCats: $excludeCategories, '
+      'sort: ${sort.name})';
 
   static bool _sameList(List<String> a, List<String> b) {
     if (a.length != b.length) return false;
@@ -161,6 +175,20 @@ class FeedQuery {
 }
 
 enum FeedKind { latest, mostPopular, topRated, search, tag }
+
+/// What the site's own sort links offer; there is no favourites ordering.
+enum SearchSort {
+  newest('post_date', '最新'),
+  mostViewed('video_viewed', '播放量'),
+  topRated('rating', '评分'),
+  longest('duration', '时长'),
+  random('pseudo_rand', '随机');
+
+  const SearchSort(this.param, this.label);
+
+  final String param;
+  final String label;
+}
 
 /// Lowercase slug, the form tag ids resolve to on the site.
 String tagSlug(String raw) {
@@ -224,6 +252,7 @@ class SearchFilters {
     this.models = const <FilterTerm>[],
     this.excludedTags = const <FilterTerm>[],
     this.excludedCategories = const <FilterTerm>[],
+    this.sort = SearchSort.newest,
   });
 
   final String keyword;
@@ -232,6 +261,7 @@ class SearchFilters {
   final List<FilterTerm> models;
   final List<FilterTerm> excludedTags;
   final List<FilterTerm> excludedCategories;
+  final SearchSort sort;
 
   int get activeCount =>
       tags.length +
@@ -255,6 +285,7 @@ class SearchFilters {
     List<FilterTerm>? models,
     List<FilterTerm>? excludedTags,
     List<FilterTerm>? excludedCategories,
+    SearchSort? sort,
   }) {
     return SearchFilters(
       keyword: keyword ?? this.keyword,
@@ -263,6 +294,7 @@ class SearchFilters {
       models: models ?? this.models,
       excludedTags: excludedTags ?? this.excludedTags,
       excludedCategories: excludedCategories ?? this.excludedCategories,
+      sort: sort ?? this.sort,
     );
   }
 
@@ -274,6 +306,7 @@ class SearchFilters {
       modelIds: models.map((t) => t.id).toList(),
       excludeTags: excludedTags.map((t) => t.title).toList(),
       excludeCategories: excludedCategories.map((t) => t.title).toList(),
+      sort: sort,
     );
   }
 }

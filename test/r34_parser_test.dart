@@ -125,6 +125,23 @@ void main() {
       );
     });
 
+    test('adds the sort parameter only when it is not the default', () {
+      expect(
+        const FeedQuery.search('hypnosis', sort: SearchSort.mostViewed)
+            .pathForPage(2),
+        '/search/hypnosis/2/?q=&sort_by=video_viewed',
+      );
+      expect(
+        const FeedQuery.search('', tagIds: ['587'], sort: SearchSort.topRated)
+            .pathForPage(1),
+        '/search/?tag_ids=all,587&sort_by=rating',
+      );
+      expect(
+        const FeedQuery.search('hypnosis').pathForPage(1),
+        '/search/hypnosis/?q=',
+      );
+    });
+
     test('pages filters by offset because the path page is ignored', () {
       expect(
         const FeedQuery.search('', tagIds: ['587']).pathForPage(3),

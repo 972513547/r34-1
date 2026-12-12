@@ -116,12 +116,37 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                 ),
               ],
               const Spacer(),
-              if (filters.excludedTags.isNotEmpty ||
-                  filters.excludedCategories.isNotEmpty)
-                Text(
-                  '排除 ${filters.excludedTags.length + filters.excludedCategories.length} 项',
-                  style: const TextStyle(fontSize: 12, color: AppTheme.muted),
+              PopupMenuButton<SearchSort>(
+                tooltip: '排序',
+                initialValue: filters.sort,
+                onSelected: (sort) => ref
+                    .read(searchFiltersProvider.notifier)
+                    .state = filters.copyWith(sort: sort),
+                itemBuilder: (context) => [
+                  for (final sort in SearchSort.values)
+                    PopupMenuItem<SearchSort>(
+                      value: sort,
+                      child: Text(sort.label),
+                    ),
+                ],
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 6,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.sort, size: 16),
+                      const SizedBox(width: 4),
+                      Text(
+                        filters.sort.label,
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                    ],
+                  ),
                 ),
+              ),
             ],
           ),
         ),

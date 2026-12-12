@@ -21,11 +21,22 @@ class StreamPlayerPage extends StatefulWidget {
 }
 
 class _StreamPlayerPageState extends State<StreamPlayerPage> {
+  static const List<double> _speeds = [0.5, 0.75, 1, 1.25, 1.5, 2];
+
+  /// Dragging across the full player width jumps this many seconds.
+  static const int _dragSeekRangeSeconds = 90;
+
   VideoPlayerController? _controller;
   VideoSource? _current;
   String? _error;
   bool _loading = true;
   Duration _resumeAt = Duration.zero;
+  double _speed = 1;
+
+  bool _dragging = false;
+  double _dragStartX = 0;
+  Duration _dragStartPosition = Duration.zero;
+  Duration _previewPosition = Duration.zero;
 
   @override
   void initState() {
@@ -73,6 +84,7 @@ class _StreamPlayerPageState extends State<StreamPlayerPage> {
         await controller.dispose();
         return;
       }
+      await controller.setPlaybackSpeed(_speed);
       if (_resumeAt > Duration.zero) {
         await controller.seekTo(_resumeAt);
       }
@@ -100,6 +112,42 @@ class _StreamPlayerPageState extends State<StreamPlayerPage> {
     await _open(source);
   }
 
+  Future<void> _switchSpeed(double speed) async {
+    final controller = _controller;
+    if (speed == _speed && controller != null) return;
+    setState(() => _speed = speed);
+    await controller?.setPlaybackSpeed(speed);
+  }
+
+  void _onDragStart(DragStartDetails details) {
+    final controller = _controller;
+    if (controller == null || !controller.value.isInitialized) return;
+    _dragStartX = details.localPosition.dx;
+    _dragStartPosition = controller.value.position;
+    _previewPosition = _dragStartPosition;
+    setState(() => _dragging = true);
+  }
+
+  void _onDragUpdate(DragUpdateDetails details, double width) {
+    if (!_dragging || width <= 0) return;
+    final ratio = (details.localPosition.dx - _dragStartX) / width;
+    final offset = Duration(
+      seconds: (ratio * _dragSeekRangeSeconds).round(),
+    );
+    final total = _controller?.value.duration ?? Duration.zero;
+    var target = _dragStartPosition + offset;
+    if (target < Duration.zero) target = Duration.zero;
+    if (total > Duration.zero && target > total) target = total;
+    setState(() => _previewPosition = target);
+  }
+
+  void _onDragEnd() {
+    if (!_dragging) return;
+    final target = _previewPosition;
+    setState(() => _dragging = false);
+    _controller?.seekTo(target);
+  }
+
   @override
   Widget build(BuildContext context) {
     final controller = _controller;
@@ -114,49 +162,94 @@ class _StreamPlayerPageState extends State<StreamPlayerPage> {
         child: Column(
           children: [
             Expanded(
-              child: Center(
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    if (controller != null)
-                      AspectRatio(
-                        aspectRatio: controller.value.aspectRatio <= 0
-                            ? 16 / 9
-                            : controller.value.aspectRatio,
-                        child: VideoPlayer(controller),
-                      ),
-                    if (_loading) const CircularProgressIndicator(),
-                    if (_error != null)
-                      Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              _error!,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(color: Colors.white70),
-                            ),
-                            const SizedBox(height: 12),
-                            FilledButton(
-                              onPressed: () => _open(
-                                _current ??
-                                    (widget.sources.isEmpty
-                                        ? null
-                                        : widget.sources.last),
-                              ),
-                              child: const Text('重试'),
-                            ),
-                          ],
+              child: LayoutBuilder(
+                builder: (context, constraints) => GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onHorizontalDragStart: _onDragStart,
+                  onHorizontalDragUpdate: (details) =>
+                      _onDragUpdate(details, constraints.maxWidth),
+                  onHorizontalDragEnd: (_) => _onDragEnd(),
+                  onHorizontalDragCancel: _onDragEnd,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      if (controller != null)
+                        AspectRatio(
+                          aspectRatio: controller.value.aspectRatio <= 0
+                              ? 16 / 9
+                              : controller.value.aspectRatio,
+                          child: VideoPlayer(controller),
                         ),
-                      ),
-                  ],
+                      if (_loading) const CircularProgressIndicator(),
+                      if (_dragging) _seekPreview(controller),
+                      if (_error != null) _errorBox(),
+                    ],
+                  ),
                 ),
               ),
             ),
             if (controller != null && _error == null) _controls(controller),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _seekPreview(VideoPlayerController? controller) {
+    final total = controller?.value.duration ?? Duration.zero;
+    final delta = _previewPosition - _dragStartPosition;
+    final sign = delta.isNegative ? '-' : '+';
+    return IgnorePointer(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: Colors.black.withOpacity(0.72),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                '${_format(_previewPosition)} / ${_format(total)}',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '$sign${delta.inSeconds.abs()}s',
+                style: const TextStyle(color: AppTheme.muted, fontSize: 12),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _errorBox() {
+    return Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            _error!,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.white70),
+          ),
+          const SizedBox(height: 12),
+          FilledButton(
+            onPressed: () => _open(
+              _current ??
+                  (widget.sources.isEmpty ? null : widget.sources.last),
+            ),
+            child: const Text('重试'),
+          ),
+        ],
       ),
     );
   }
@@ -206,40 +299,61 @@ class _StreamPlayerPageState extends State<StreamPlayerPage> {
                       height: 16,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     ),
-                  if (widget.sources.length > 1)
-                    PopupMenuButton<VideoSource>(
-                      onSelected: _switchQuality,
-                      itemBuilder: (context) => [
-                        for (final source in widget.sources)
-                          PopupMenuItem<VideoSource>(
-                            value: source,
-                            child: Text(source.label),
-                          ),
-                      ],
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 8,
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.high_quality, size: 18),
-                            const SizedBox(width: 4),
-                            Text(
-                              _current?.label ?? '清晰度',
-                              style: const TextStyle(fontSize: 12),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+                  _speedButton(),
+                  if (widget.sources.length > 1) _qualityButton(),
                 ],
               ),
             ],
           ),
         );
       },
+    );
+  }
+
+  Widget _speedButton() {
+    final label = _speed == _speed.roundToDouble()
+        ? '${_speed.toInt()}x'
+        : '${_speed}x';
+    return PopupMenuButton<double>(
+      onSelected: _switchSpeed,
+      itemBuilder: (context) => [
+        for (final speed in _speeds)
+          PopupMenuItem<double>(
+            value: speed,
+            child: Text(speed == _speed ? '$speed（当前）' : '$speed'),
+          ),
+      ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+        child: Text(label, style: const TextStyle(fontSize: 12)),
+      ),
+    );
+  }
+
+  Widget _qualityButton() {
+    return PopupMenuButton<VideoSource>(
+      onSelected: _switchQuality,
+      itemBuilder: (context) => [
+        for (final source in widget.sources)
+          PopupMenuItem<VideoSource>(
+            value: source,
+            child: Text(source.label),
+          ),
+      ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.high_quality, size: 18),
+            const SizedBox(width: 4),
+            Text(
+              _current?.label ?? '清晰度',
+              style: const TextStyle(fontSize: 12),
+            ),
+          ],
+        ),
+      ),
     );
   }
 

@@ -164,6 +164,17 @@ void main() {
     });
   });
 
+  group('parseTotalResults', () {
+    test('reads the block total and the fallback label', () {
+      expect(
+        parseTotalResults('<div class="fs-ui fs-list" data-total="4973">'),
+        4973,
+      );
+      expect(parseTotalResults('<span class="total_results">(1,384)'), 1384);
+      expect(parseTotalResults('<div></div>'), 0);
+    });
+  });
+
   group('parsePopupTags', () {
     test('reads tag names and skips download links', () {
       final document = html_parser.parse(

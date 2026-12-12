@@ -18,10 +18,17 @@ class R34ApiException implements Exception {
 }
 
 class FeedPage {
-  const FeedPage({required this.items, required this.hasMore});
+  const FeedPage({
+    required this.items,
+    required this.hasMore,
+    this.total = 0,
+  });
 
   final List<VideoModel> items;
   final bool hasMore;
+
+  /// Everything the filter matches, so the UI can show a page count.
+  final int total;
 }
 
 /// What a single video carries: used by the client-side exclude filters.
@@ -70,7 +77,11 @@ class R34Api {
   Future<FeedPage> fetchFeed(FeedQuery query, int page) async {
     final html = await _getHtml(query.pathForPage(page));
     final items = parseListing(html, baseUrl: baseUrl);
-    return FeedPage(items: items, hasMore: items.length >= pageSize);
+    return FeedPage(
+      items: items,
+      hasMore: items.length >= pageSize,
+      total: parseTotalResults(html),
+    );
   }
 
   /// Looks up tags / categories / artists by name, the same endpoints the

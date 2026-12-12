@@ -35,6 +35,16 @@ Set<String> parseCategorySlugs(Document document) {
   return slugs;
 }
 
+/// Total videos the current filter matches, as the listing block reports it.
+int parseTotalResults(String html) {
+  final document = html_parser.parse(html);
+  final block = document.querySelector('[data-total]');
+  final total = parseCompactInt(block?.attributes['data-total'] ?? '');
+  if (total > 0) return total;
+  final text = document.querySelector('.total_results')?.text ?? '';
+  return parseCompactInt(text);
+}
+
 /// Parses one listing page (`/latest-updates/`, `/search/<q>/`, `/tags/<tag>/`).
 List<VideoModel> parseListing(String html, {String baseUrl = defaultBaseUrl}) {
   final document = html_parser.parse(html);

@@ -89,19 +89,17 @@ class FeedQuery {
     }
   }
 
-  /// The site pages with a path segment and keeps the filters in the query
-  /// string; `from` is what its own pager sends for the search block.
+  /// The site pages by offset: `from_videos` counts items, not pages.
   String _searchPath(int page) {
     final params = <String>[
       if (value.trim().isNotEmpty) 'q=${Uri.encodeQueryComponent(value.trim())}',
       if (tagIds.isNotEmpty) 'tag_ids=all,${tagIds.join(',')}',
       if (categoryIds.isNotEmpty) 'category_ids=all,${categoryIds.join(',')}',
       if (modelIds.isNotEmpty) 'model_ids=${modelIds.join(',')}',
-      if (page > 1) 'from=${(page - 1) * 24 + 1}',
+      if (page > 1) 'from_videos=${(page - 1) * 24}',
     ];
-    final pagePart = page <= 1 ? '' : '$page/';
-    if (params.isEmpty) return '/search/$pagePart';
-    return '/search/$pagePart?${params.join('&')}';
+    if (params.isEmpty) return '/search/';
+    return '/search/?${params.join('&')}';
   }
 
   @override

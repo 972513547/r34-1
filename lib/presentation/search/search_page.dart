@@ -207,16 +207,134 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                     final state = ref.watch(feedProvider(feedQuery));
                     final notifier =
                         ref.read(feedProvider(feedQuery).notifier);
-                    return VideoFeedView(
-                      state: state,
-                      onLoadMore: notifier.loadMore,
-                      onRefresh: notifier.refresh,
-                      onRetry: () => ref.invalidate(feedProvider(feedQuery)),
+                    return Column(
+                      children: [
+                        Expanded(
+                          child: VideoFeedView(
+                            state: state,
+                            paged: true,
+                            onLoadMore: notifier.loadMore,
+                            onRefresh: notifier.refresh,
+                            onRetry: () =>
+                                ref.invalidate(feedProvider(feedQuery)),
+                          ),
+                        ),
+                        _Pager(
+                          page: state.page,
+                          totalPages: state.totalPages,
+                          total: state.total,
+                          loading: state.loading,
+                          onGo: notifier.goToPage,
+                        ),
+                      ],
                     );
                   },
                 ),
         ),
       ],
+    );
+  }
+}
+
+class _Pager extends StatelessWidget {
+  const _Pager({
+    required this.page,
+    required this.totalPages,
+    required this.total,
+    required this.loading,
+    required this.onGo,
+  });
+
+  final int page;
+  final int totalPages;
+  final int total;
+  final bool loading;
+  final Future<void> Function(int page) onGo;
+
+  Future<void> _jump(BuildContext context) async {
+    final controller = TextEditingController(text: '$page');
+    final target = await showDialog<int>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('跳到哪一页'),
+        content: TextField(
+          controller: controller,
+          keyboardType: TextInputType.number,
+          autofocus: true,
+          decoration: InputDecoration(
+            hintText: '1 - ${totalPages == 0 ? '?' : totalPages}',
+          ),
+          onSubmitted: (value) =>
+              Navigator.of(context).pop(int.tryParse(value.trim())),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.of(context).pop(int.tryParse(controller.text.trim())),
+            child: const Text('跳转'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (target == null) return;
+    final upper = totalPages == 0 ? target : totalPages;
+    final clamped = target.clamp(1, upper < 1 ? 1 : upper);
+    await onGo(clamped);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hasPrev = page > 1;
+    final hasNext = totalPages == 0 ? true : page < totalPages;
+
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+        child: Row(
+          children: [
+            IconButton(
+              tooltip: '上一页',
+              onPressed: hasPrev && !loading ? () => onGo(page - 1) : null,
+              icon: const Icon(Icons.chevron_left),
+            ),
+            Expanded(
+              child: TextButton(
+                onPressed: totalPages == 0 ? null : () => _jump(context),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      totalPages == 0
+                          ? '第 $page 页'
+                          : '第 $page / $totalPages 页',
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    if (total > 0)
+                      Text(
+                        '共 $total 个结果',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: AppTheme.muted,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            IconButton(
+              tooltip: '下一页',
+              onPressed: hasNext && !loading ? () => onGo(page + 1) : null,
+              icon: const Icon(Icons.chevron_right),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -103,6 +103,8 @@ class FeedState {
     this.loadingMore = false,
     this.hasMore = true,
     this.page = 0,
+    this.totalPages = 0,
+    this.total = 0,
     this.error,
     this.moreError,
   });
@@ -112,6 +114,10 @@ class FeedState {
   final bool loadingMore;
   final bool hasMore;
   final int page;
+
+  /// 0 while unknown; the pager falls back to [hasMore] in that case.
+  final int totalPages;
+  final int total;
   final String? error;
   final String? moreError;
 
@@ -142,6 +148,8 @@ class FeedNotifier extends StateNotifier<FeedState> {
         items: page.items,
         hasMore: page.hasMore,
         page: page.lastPage,
+        total: page.total,
+        totalPages: page.totalPages,
       );
     } on R34ApiException catch (error) {
       if (!mounted) return;
@@ -159,18 +167,30 @@ class FeedNotifier extends StateNotifier<FeedState> {
     var page = startPage;
     var hasMore = true;
     var empty = 0;
+    var total = 0;
+    var totalPages = 0;
     while (hasMore && empty < _maxEmptyPages) {
       final result = await _api.fetchFeed(query, page);
       hasMore = result.hasMore;
+      if (result.total > 0) total = result.total;
+      totalPages = total > 0 ? (total / R34Api.pageSize).ceil() : 0;
       final kept = await _dropExcluded(result.items);
       if (kept.isNotEmpty) {
-        return _LoadedPage(items: kept, hasMore: hasMore, lastPage: page);
+        return _LoadedPage(
+          items: kept,
+          hasMore: hasMore,
+          lastPage: page,
+          total: total,
+          totalPages: totalPages,
+        );
       }
       if (!hasMore) {
         return _LoadedPage(
           items: const <VideoModel>[],
           hasMore: false,
           lastPage: page,
+          total: total,
+          totalPages: totalPages,
         );
       }
       page++;
@@ -180,6 +200,8 @@ class FeedNotifier extends StateNotifier<FeedState> {
       items: const <VideoModel>[],
       hasMore: false,
       lastPage: page,
+      total: total,
+      totalPages: totalPages,
     );
   }
 
@@ -243,6 +265,8 @@ class FeedNotifier extends StateNotifier<FeedState> {
         items: [...state.items, ...appended],
         hasMore: page.hasMore,
         page: page.lastPage,
+        total: page.total,
+        totalPages: page.totalPages,
       );
     } on R34ApiException catch (error) {
       if (!mounted) return;
@@ -264,6 +288,31 @@ class FeedNotifier extends StateNotifier<FeedState> {
       _busy = false;
     }
   }
+
+  /// Replaces the list with [page], used by the pager on the search screen.
+  Future<void> goToPage(int page) async {
+    if (_busy || page < 1 || page == state.page) return;
+    _busy = true;
+    try {
+      final result = await _fetchFrom(page);
+      if (!mounted) return;
+      state = FeedState(
+        items: result.items,
+        hasMore: result.hasMore,
+        page: result.lastPage,
+        total: result.total,
+        totalPages: result.totalPages,
+      );
+    } on R34ApiException catch (error) {
+      if (!mounted) return;
+      state = FeedState(error: error.message);
+    } catch (error) {
+      if (!mounted) return;
+      state = FeedState(error: '加载失败：$error');
+    } finally {
+      _busy = false;
+    }
+  }
 }
 
 class _LoadedPage {
@@ -271,9 +320,13 @@ class _LoadedPage {
     required this.items,
     required this.hasMore,
     required this.lastPage,
+    required this.total,
+    required this.totalPages,
   });
 
   final List<VideoModel> items;
   final bool hasMore;
   final int lastPage;
+  final int total;
+  final int totalPages;
 }

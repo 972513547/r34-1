@@ -11,12 +11,16 @@ class VideoFeedView extends StatelessWidget {
     required this.onLoadMore,
     required this.onRefresh,
     required this.onRetry,
+    this.paged = false,
   });
 
   final FeedState state;
   final Future<void> Function() onLoadMore;
   final Future<void> Function() onRefresh;
   final VoidCallback onRetry;
+
+  /// Paged mode leaves scrolling alone and lets the screen drive the page.
+  final bool paged;
 
   @override
   Widget build(BuildContext context) {
@@ -48,6 +52,7 @@ class VideoFeedView extends StatelessWidget {
       onRefresh: onRefresh,
       child: NotificationListener<ScrollNotification>(
         onNotification: (notification) {
+          if (paged) return false;
           if (notification.metrics.extentAfter < 600 && state.moreError == null) {
             onLoadMore();
           }
@@ -74,6 +79,7 @@ class VideoFeedView extends StatelessWidget {
   }
 
   Widget _footer() {
+    if (paged) return const SizedBox(height: 12);
     if (state.loadingMore) {
       return const Padding(
         padding: EdgeInsets.symmetric(vertical: 20),

@@ -151,44 +151,136 @@ class _StreamPlayerPageState extends State<StreamPlayerPage> {
   @override
   Widget build(BuildContext context) {
     final controller = _controller;
+    final isLandscape =
+        MediaQuery.orientationOf(context) == Orientation.landscape;
+    final controls =
+        controller != null && _error == null ? _controls(controller) : null;
+
+    if (!isLandscape) {
+      return Scaffold(
+        backgroundColor: Colors.black,
+        appBar: AppBar(
+          backgroundColor: Colors.black,
+          title: Text(
+            widget.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          actions: [_rotateButton()],
+        ),
+        body: SafeArea(
+          child: Column(
+            children: [
+              Expanded(child: _videoArea(controller)),
+              if (controls != null) controls,
+            ],
+          ),
+        ),
+      );
+    }
 
     return Scaffold(
       backgroundColor: Colors.black,
-      appBar: AppBar(
-        backgroundColor: Colors.black,
-        title: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-      ),
-      body: SafeArea(
-        child: Column(
-          children: [
-            Expanded(
-              child: LayoutBuilder(
-                builder: (context, constraints) => GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onHorizontalDragStart: _onDragStart,
-                  onHorizontalDragUpdate: (details) =>
-                      _onDragUpdate(details, constraints.maxWidth),
-                  onHorizontalDragEnd: (_) => _onDragEnd(),
-                  onHorizontalDragCancel: _onDragEnd,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      if (controller != null)
-                        AspectRatio(
-                          aspectRatio: controller.value.aspectRatio <= 0
-                              ? 16 / 9
-                              : controller.value.aspectRatio,
-                          child: VideoPlayer(controller),
-                        ),
-                      if (_loading) const CircularProgressIndicator(),
-                      if (_dragging) _seekPreview(controller),
-                      if (_error != null) _errorBox(),
-                    ],
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          _videoArea(controller),
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: SafeArea(
+              bottom: false,
+              child: Row(
+                children: [
+                  IconButton(
+                    onPressed: () => Navigator.of(context).maybePop(),
+                    icon: const Icon(Icons.arrow_back),
+                    color: Colors.white,
                   ),
-                ),
+                  Expanded(
+                    child: Text(
+                      widget.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ),
+                  _rotateButton(),
+                ],
               ),
             ),
-            if (controller != null && _error == null) _controls(controller),
+          ),
+          if (controls != null)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: DecoratedBox(
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Colors.transparent, Colors.black87],
+                  ),
+                ),
+                child: SafeArea(top: false, child: controls),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _rotateButton() {
+    return IconButton(
+      tooltip: '旋转屏幕',
+      onPressed: _toggleOrientation,
+      icon: const Icon(Icons.screen_rotation),
+      color: Colors.white,
+    );
+  }
+
+  Future<void> _toggleOrientation() async {
+    final isLandscape =
+        MediaQuery.orientationOf(context) == Orientation.landscape;
+    await SystemChrome.setPreferredOrientations(
+      isLandscape
+          ? const [DeviceOrientation.portraitUp]
+          : const [
+              DeviceOrientation.landscapeLeft,
+              DeviceOrientation.landscapeRight,
+            ],
+    );
+  }
+
+  Widget _videoArea(VideoPlayerController? controller) {
+    return LayoutBuilder(
+      builder: (context, constraints) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onHorizontalDragStart: _onDragStart,
+        onHorizontalDragUpdate: (details) =>
+            _onDragUpdate(details, constraints.maxWidth),
+        onHorizontalDragEnd: (_) => _onDragEnd(),
+        onHorizontalDragCancel: _onDragEnd,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            if (controller != null)
+              Center(
+                child: AspectRatio(
+                  aspectRatio: controller.value.aspectRatio <= 0
+                      ? 16 / 9
+                      : controller.value.aspectRatio,
+                  child: VideoPlayer(controller),
+                ),
+              ),
+            if (_loading) const CircularProgressIndicator(),
+            if (_dragging) _seekPreview(controller),
+            if (_error != null) _errorBox(),
           ],
         ),
       ),

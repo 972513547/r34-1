@@ -120,7 +120,7 @@ void main() {
       );
       expect(
         const FeedQuery.search('cat').pathForPage(2),
-        '/search/2/?q=cat',
+        '/search/2/?q=cat&from=25',
       );
     });
 

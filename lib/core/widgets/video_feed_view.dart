@@ -107,7 +107,7 @@ class _VideoFeedViewState extends State<VideoFeedView> {
   }
 
   Widget _footer(FeedState state) {
-    if (paged) return const SizedBox(height: 12);
+    if (widget.paged) return const SizedBox(height: 12);
     if (state.loadingMore) {
       return const Padding(
         padding: EdgeInsets.symmetric(vertical: 20),

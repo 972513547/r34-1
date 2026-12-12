@@ -135,5 +135,30 @@ void main() {
       expect(const FeedQuery.latest(), const FeedQuery.latest());
       expect(const FeedQuery.search('a'), isNot(const FeedQuery.search('b')));
     });
+
+    test('keeps exclude tags in equality but out of the path', () {
+      const withTag = FeedQuery.search('cat', excludeTags: ['vore']);
+      const withOther = FeedQuery.search('cat', excludeTags: ['gore']);
+      expect(withTag.pathForPage(1), '/search/cat/');
+      expect(withTag, isNot(withOther));
+      expect(withTag.hasExcludes, isTrue);
+      expect(const FeedQuery.search('cat').hasExcludes, isFalse);
+    });
+  });
+
+  group('parsePopupTags', () {
+    test('reads tag names and skips download links', () {
+      final tags = parsePopupTags(
+        '<div><a class="tag_item" href="/tags/vore/">vore</a>'
+        '<a class="tag_item tag_item_download" href="/tags/dl/">dl</a>'
+        '<a class="tag_item" href="/tags/small-penis-humiliation/">'
+        'small penis humiliation</a></div>',
+      );
+      expect(tags, ['vore', 'small penis humiliation']);
+      expect(tags.map(tagSlug).toSet(), {
+        'vore',
+        'small-penis-humiliation',
+      });
+    });
   });
 }

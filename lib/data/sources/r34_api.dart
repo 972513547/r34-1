@@ -78,6 +78,27 @@ class R34Api {
     return detail;
   }
 
+  /// Tag slugs of one video, read from the light popup fragment.
+  ///
+  /// The site ignores every exclude-style query parameter, so this is the only
+  /// reliable way to know what a card is tagged with before hiding it.
+  Future<Set<String>> fetchVideoTagSlugs(String pageUrl) async {
+    final id = _videoIdOf(pageUrl);
+    if (id.isEmpty) {
+      throw R34ApiException('无法从地址解析视频 ID：$pageUrl');
+    }
+    final html = await _getHtml('/popup-video/$id/?popup_id=1');
+    return parsePopupTags(html).map(tagSlug).toSet();
+  }
+
+  static String _videoIdOf(String pageUrl) {
+    final byPath = RegExp(r'/video/(\d+)').firstMatch(pageUrl);
+    if (byPath != null) return byPath.group(1)!;
+    final byPopup = RegExp(r'popup-video/(\d+)').firstMatch(pageUrl);
+    if (byPopup != null) return byPopup.group(1)!;
+    return '';
+  }
+
   Future<String> _getHtml(String pathOrUrl) async {
     try {
       final response = await _dio.get<String>(pathOrUrl);

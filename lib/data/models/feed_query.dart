@@ -1,15 +1,27 @@
 /// A listing request: home sorts, keyword search or a single tag.
 class FeedQuery {
-  const FeedQuery._(this.kind, this.value);
+  const FeedQuery._(this.kind, this.value, this.excludeTags);
 
-  const FeedQuery.latest() : this._(FeedKind.latest, '');
-  const FeedQuery.mostPopular() : this._(FeedKind.mostPopular, '');
-  const FeedQuery.topRated() : this._(FeedKind.topRated, '');
-  const FeedQuery.search(String query) : this._(FeedKind.search, query);
-  const FeedQuery.tag(String tag) : this._(FeedKind.tag, tag);
+  const FeedQuery.latest() : this._(FeedKind.latest, '', const <String>[]);
+  const FeedQuery.mostPopular()
+      : this._(FeedKind.mostPopular, '', const <String>[]);
+  const FeedQuery.topRated()
+      : this._(FeedKind.topRated, '', const <String>[]);
+
+  /// [query] already carries the tags to include: the site matches every word,
+  /// so `tag a tag b` is the only server-side AND it offers.
+  const FeedQuery.search(String query, {List<String> excludeTags = const <String>[]})
+      : this._(FeedKind.search, query, excludeTags);
+
+  const FeedQuery.tag(String tag) : this._(FeedKind.tag, tag, const <String>[]);
 
   final FeedKind kind;
   final String value;
+
+  /// Tags dropped on the client: the site ignores every exclude-style parameter.
+  final List<String> excludeTags;
+
+  bool get hasExcludes => excludeTags.isNotEmpty;
 
   String get label {
     switch (kind) {
@@ -44,14 +56,23 @@ class FeedQuery {
   }
 
   @override
-  bool operator ==(Object other) =>
-      other is FeedQuery && other.kind == kind && other.value == value;
+  bool operator ==(Object other) {
+    if (other is! FeedQuery || other.kind != kind || other.value != value) {
+      return false;
+    }
+    if (other.excludeTags.length != excludeTags.length) return false;
+    for (var i = 0; i < excludeTags.length; i++) {
+      if (other.excludeTags[i] != excludeTags[i]) return false;
+    }
+    return true;
+  }
 
   @override
-  int get hashCode => Object.hash(kind, value);
+  int get hashCode => Object.hash(kind, value, Object.hashAll(excludeTags));
 
   @override
-  String toString() => 'FeedQuery(${kind.name}, "$value")';
+  String toString() =>
+      'FeedQuery(${kind.name}, "$value", exclude: $excludeTags)';
 }
 
 enum FeedKind { latest, mostPopular, topRated, search, tag }

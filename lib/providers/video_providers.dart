@@ -38,6 +38,16 @@ class AgeConfirmedNotifier extends StateNotifier<bool> {
 
 final searchQueryProvider = StateProvider<String>((ref) => '');
 
+/// Tags that must all appear: folded into the search terms, the site ANDs them.
+final searchIncludeTagsProvider = StateProvider<List<String>>(
+  (ref) => const <String>[],
+);
+
+/// Tags whose videos are dropped on the client after each page loads.
+final searchExcludeTagsProvider = StateProvider<List<String>>(
+  (ref) => const <String>[],
+);
+
 final homeQueryProvider =
     StateProvider<FeedQuery>((ref) => const FeedQuery.latest());
 
@@ -122,13 +132,21 @@ class FeedNotifier extends StateNotifier<FeedState> {
   final FeedQuery query;
   bool _busy = false;
 
+  /// How many empty pages in a row are tolerated before giving up, so a heavy
+  /// exclude list cannot spin the pagination forever.
+  static const int _maxEmptyPages = 5;
+
   Future<void> _loadFirstPage() async {
     _busy = true;
     state = const FeedState(loading: true);
     try {
-      final page = await _api.fetchFeed(query, 1);
+      final page = await _fetchFrom(1);
       if (!mounted) return;
-      state = FeedState(items: page.items, hasMore: page.hasMore, page: 1);
+      state = FeedState(
+        items: page.items,
+        hasMore: page.hasMore,
+        page: page.lastPage,
+      );
     } on R34ApiException catch (error) {
       if (!mounted) return;
       state = FeedState(error: error.message);
@@ -138,6 +156,62 @@ class FeedNotifier extends StateNotifier<FeedState> {
     } finally {
       _busy = false;
     }
+  }
+
+  /// Pulls pages until something survives the exclude filter or the list ends.
+  Future<_LoadedPage> _fetchFrom(int startPage) async {
+    var page = startPage;
+    var hasMore = true;
+    var empty = 0;
+    while (hasMore && empty < _maxEmptyPages) {
+      final result = await _api.fetchFeed(query, page);
+      hasMore = result.hasMore;
+      final kept = await _dropExcluded(result.items);
+      if (kept.isNotEmpty) {
+        return _LoadedPage(items: kept, hasMore: hasMore, lastPage: page);
+      }
+      if (!hasMore) {
+        return _LoadedPage(
+          items: const <VideoModel>[],
+          hasMore: false,
+          lastPage: page,
+        );
+      }
+      page++;
+      empty++;
+    }
+    return _LoadedPage(
+      items: const <VideoModel>[],
+      hasMore: false,
+      lastPage: page,
+    );
+  }
+
+  Future<List<VideoModel>> _dropExcluded(List<VideoModel> items) async {
+    if (!query.hasExcludes) return items;
+    final excluded = query.excludeTags.map(tagSlug).toSet();
+    const batch = 4;
+    final kept = <VideoModel>[];
+    for (var i = 0; i < items.length; i += batch) {
+      final slice = items.skip(i).take(batch).toList();
+      final tags = await Future.wait(
+        slice.map((item) async {
+          try {
+            return await _api.fetchVideoTagSlugs(item.detailUrl);
+          } catch (_) {
+            return null;
+          }
+        }),
+      );
+      for (var j = 0; j < slice.length; j++) {
+        final slugs = tags[j];
+        // A failed lookup keeps the card: hiding it would be a silent data loss.
+        if (slugs == null || slugs.intersection(excluded).isEmpty) {
+          kept.add(slice[j]);
+        }
+      }
+    }
+    return kept;
   }
 
   Future<void> refresh() => _loadFirstPage();
@@ -153,12 +227,12 @@ class FeedNotifier extends StateNotifier<FeedState> {
     );
     try {
       final next = state.page + 1;
-      final page = await _api.fetchFeed(query, next);
+      final page = await _fetchFrom(next);
       if (!mounted) return;
       state = FeedState(
         items: [...state.items, ...page.items],
         hasMore: page.hasMore,
-        page: next,
+        page: page.lastPage,
       );
     } on R34ApiException catch (error) {
       if (!mounted) return;
@@ -180,4 +254,16 @@ class FeedNotifier extends StateNotifier<FeedState> {
       _busy = false;
     }
   }
+}
+
+class _LoadedPage {
+  const _LoadedPage({
+    required this.items,
+    required this.hasMore,
+    required this.lastPage,
+  });
+
+  final List<VideoModel> items;
+  final bool hasMore;
+  final int lastPage;
 }

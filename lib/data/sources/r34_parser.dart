@@ -8,6 +8,22 @@ import '../models/video_model.dart';
 
 const String defaultBaseUrl = 'https://rule34video.com';
 
+/// Tag names from a detail or popup page, download links skipped.
+List<String> parseTags(Document document) {
+  final tags = <String>[];
+  for (final node in document.querySelectorAll('a.tag_item')) {
+    if (node.classes.contains('tag_item_download')) continue;
+    final text = node.text.trim();
+    if (text.isNotEmpty && !tags.contains(text)) tags.add(text);
+  }
+  return tags;
+}
+
+/// Parses the popup fragment the site uses for card overlays.
+List<String> parsePopupTags(String html) {
+  return parseTags(html_parser.parse(html));
+}
+
 /// Parses one listing page (`/latest-updates/`, `/search/<q>/`, `/tags/<tag>/`).
 List<VideoModel> parseListing(String html, {String baseUrl = defaultBaseUrl}) {
   final document = html_parser.parse(html);
@@ -84,8 +100,7 @@ List<String> _badgesOf(Element node) {
 }
 
 /// Parses the detail page: JSON-LD metadata, flashvars quality list, tags.
-VideoDetail parseDetail(
-  String html, {
+VideoDetail parseDetail(  String html, {
   required String pageUrl,
   String baseUrl = defaultBaseUrl,
 }) {
@@ -142,12 +157,7 @@ VideoDetail parseDetail(
     flashvars['preview_url'] ?? '',
   ]);
 
-  final tags = <String>[];
-  for (final node in document.querySelectorAll('a.tag_item')) {
-    if (node.classes.contains('tag_item_download')) continue;
-    final text = node.text.trim();
-    if (text.isNotEmpty && !tags.contains(text)) tags.add(text);
-  }
+  final tags = parseTags(document);
 
   final models = <String>[];
   for (final node

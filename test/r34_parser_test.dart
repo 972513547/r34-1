@@ -113,14 +113,14 @@ void main() {
       expect(const FeedQuery.topRated().pathForPage(1), '/top-rated/');
     });
 
-    test('encodes search terms with plus', () {
+    test('encodes search terms in the query string', () {
       expect(
         const FeedQuery.search('big tits').pathForPage(1),
-        '/search/big+tits/',
+        '/search/?q=big+tits',
       );
       expect(
-        const FeedQuery.search('big tits').pathForPage(2),
-        '/search/big+tits/2/',
+        const FeedQuery.search('cat').pathForPage(2),
+        '/search/2/?q=cat',
       );
     });
 
@@ -139,10 +139,27 @@ void main() {
     test('keeps exclude tags in equality but out of the path', () {
       const withTag = FeedQuery.search('cat', excludeTags: ['vore']);
       const withOther = FeedQuery.search('cat', excludeTags: ['gore']);
-      expect(withTag.pathForPage(1), '/search/cat/');
+      expect(withTag.pathForPage(1), '/search/?q=cat');
       expect(withTag, isNot(withOther));
       expect(withTag.hasExcludes, isTrue);
       expect(const FeedQuery.search('cat').hasExcludes, isFalse);
+    });
+
+    test('filters by ids the way the site does', () {
+      const query = FeedQuery.search(
+        'cat',
+        tagIds: ['587'],
+        categoryIds: ['1'],
+        modelIds: ['639'],
+      );
+      expect(
+        query.pathForPage(1),
+        '/search/?q=cat&tag_ids=all,587&category_ids=all,1&model_ids=639',
+      );
+      expect(
+        const FeedQuery.search('', tagIds: ['587']).pathForPage(1),
+        '/search/?tag_ids=all,587',
+      );
     });
   });
 

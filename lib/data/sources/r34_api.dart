@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 
 import '../models/feed_query.dart';
@@ -60,6 +62,46 @@ class R34Api {
     final html = await _getHtml(query.pathForPage(page));
     final items = parseListing(html, baseUrl: baseUrl);
     return FeedPage(items: items, hasMore: items.length >= pageSize);
+  }
+
+  /// Looks up tags / categories / artists by name, the same endpoints the
+  /// site's own filter panel searches.
+  Future<List<FilterTerm>> searchFilterTerms(
+    FilterTermKind kind,
+    String query,
+  ) async {
+    final path = switch (kind) {
+      FilterTermKind.tag => '/tags_json.php',
+      FilterTermKind.category => '/categories_json.php',
+      FilterTermKind.model => '/models_json.php',
+    };
+    final uri = Uri.parse('$baseUrl$path').replace(
+      queryParameters: {
+        'advanced_search': 'true',
+        if (kind == FilterTermKind.tag) 'id': 'true',
+        if (query.trim().isNotEmpty) 'q': query.trim(),
+      },
+    );
+    final body = await _getHtml(uri.toString());
+    final decoded = jsonDecode(body);
+    if (decoded is! Map<String, dynamic>) return const <FilterTerm>[];
+    final items = decoded['items'];
+    if (items is! List) return const <FilterTerm>[];
+    final terms = <FilterTerm>[];
+    for (final item in items) {
+      if (item is! Map) continue;
+      final id = '${item['id'] ?? ''}'.trim();
+      final title = '${item['title'] ?? ''}'.trim();
+      if (id.isEmpty || title.isEmpty) continue;
+      terms.add(
+        FilterTerm(
+          id: id,
+          title: title,
+          total: parseCompactInt('${item['total'] ?? ''}'),
+        ),
+      );
+    }
+    return terms;
   }
 
   Future<VideoDetail> fetchDetail(String pageUrl) async {

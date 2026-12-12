@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../data/models/feed_query.dart';
 import '../../data/models/video_detail.dart';
 import '../../providers/video_providers.dart';
 
@@ -155,7 +156,8 @@ class _DetailBody extends ConsumerWidget {
                 ActionChip(
                   label: Text(tag),
                   onPressed: () {
-                    ref.read(searchQueryProvider.notifier).state = tag;
+                    ref.read(searchFiltersProvider.notifier).state =
+                        SearchFilters(keyword: tag);
                     context.go('/search');
                   },
                 ),

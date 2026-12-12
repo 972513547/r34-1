@@ -38,14 +38,10 @@ class AgeConfirmedNotifier extends StateNotifier<bool> {
 
 final searchQueryProvider = StateProvider<String>((ref) => '');
 
-/// Tags that must all appear: folded into the search terms, the site ANDs them.
-final searchIncludeTagsProvider = StateProvider<List<String>>(
-  (ref) => const <String>[],
-);
-
-/// Tags whose videos are dropped on the client after each page loads.
-final searchExcludeTagsProvider = StateProvider<List<String>>(
-  (ref) => const <String>[],
+/// Everything the search page filters on: ids for the site, names for the
+/// client-side exclude pass.
+final searchFiltersProvider = StateProvider<SearchFilters>(
+  (ref) => const SearchFilters(),
 );
 
 final homeQueryProvider =
@@ -229,8 +225,10 @@ class FeedNotifier extends StateNotifier<FeedState> {
       final next = state.page + 1;
       final page = await _fetchFrom(next);
       if (!mounted) return;
+      final seen = state.items.map((e) => e.id).toSet();
+      final appended = page.items.where((e) => seen.add(e.id)).toList();
       state = FeedState(
-        items: [...state.items, ...page.items],
+        items: [...state.items, ...appended],
         hasMore: page.hasMore,
         page: page.lastPage,
       );

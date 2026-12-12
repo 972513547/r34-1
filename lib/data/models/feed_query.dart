@@ -1,27 +1,54 @@
-/// A listing request: home sorts, keyword search or a single tag.
+/// A listing request: home sorts, keyword search, or filtered search.
 class FeedQuery {
-  const FeedQuery._(this.kind, this.value, this.excludeTags);
+  const FeedQuery._(
+    this.kind,
+    this.value, {
+    this.tagIds = const <String>[],
+    this.categoryIds = const <String>[],
+    this.modelIds = const <String>[],
+    this.excludeTags = const <String>[],
+  });
 
-  const FeedQuery.latest() : this._(FeedKind.latest, '', const <String>[]);
-  const FeedQuery.mostPopular()
-      : this._(FeedKind.mostPopular, '', const <String>[]);
-  const FeedQuery.topRated()
-      : this._(FeedKind.topRated, '', const <String>[]);
+  const FeedQuery.latest() : this._(FeedKind.latest, '');
+  const FeedQuery.mostPopular() : this._(FeedKind.mostPopular, '');
+  const FeedQuery.topRated() : this._(FeedKind.topRated, '');
 
-  /// [query] already carries the tags to include: the site matches every word,
-  /// so `tag a tag b` is the only server-side AND it offers.
-  const FeedQuery.search(String query, {List<String> excludeTags = const <String>[]})
-      : this._(FeedKind.search, query, excludeTags);
+  /// [value] is the free-text query; tag/category/artist ids come from the
+  /// site's own json endpoints and are what really narrow the result set.
+  const FeedQuery.search(
+    String value, {
+    List<String> tagIds = const <String>[],
+    List<String> categoryIds = const <String>[],
+    List<String> modelIds = const <String>[],
+    List<String> excludeTags = const <String>[],
+  }) : this._(
+          FeedKind.search,
+          value,
+          tagIds: tagIds,
+          categoryIds: categoryIds,
+          modelIds: modelIds,
+          excludeTags: excludeTags,
+        );
 
-  const FeedQuery.tag(String tag) : this._(FeedKind.tag, tag, const <String>[]);
+  const FeedQuery.tag(String tag) : this._(FeedKind.tag, tag);
 
   final FeedKind kind;
   final String value;
+  final List<String> tagIds;
+  final List<String> categoryIds;
+  final List<String> modelIds;
 
-  /// Tags dropped on the client: the site ignores every exclude-style parameter.
+  /// Tag names dropped on the client: the site ignores every exclude parameter
+  /// this client can reach, so the filter runs after each page loads.
   final List<String> excludeTags;
 
   bool get hasExcludes => excludeTags.isNotEmpty;
+
+  bool get hasFilters =>
+      tagIds.isNotEmpty ||
+      categoryIds.isNotEmpty ||
+      modelIds.isNotEmpty ||
+      excludeTags.isNotEmpty;
 
   String get label {
     switch (kind) {
@@ -49,10 +76,25 @@ class FeedQuery {
       case FeedKind.topRated:
         return '/top-rated/$pagePart';
       case FeedKind.search:
-        return '/search/${encodeSearchTerm(value)}/$pagePart';
+        return _searchPath(page);
       case FeedKind.tag:
         return '/tags/${tagSlug(value)}/$pagePart';
     }
+  }
+
+  /// The site pages with a path segment and keeps the filters in the query
+  /// string; `from` is what its own pager sends for the search block.
+  String _searchPath(int page) {
+    final params = <String>[
+      if (value.trim().isNotEmpty) 'q=${Uri.encodeQueryComponent(value.trim())}',
+      if (tagIds.isNotEmpty) 'tag_ids=all,${tagIds.join(',')}',
+      if (categoryIds.isNotEmpty) 'category_ids=all,${categoryIds.join(',')}',
+      if (modelIds.isNotEmpty) 'model_ids=${modelIds.join(',')}',
+      if (page > 1) 'from=${(page - 1) * 24 + 1}',
+    ];
+    final pagePart = page <= 1 ? '' : '$page/';
+    if (params.isEmpty) return '/search/$pagePart';
+    return '/search/$pagePart?${params.join('&')}';
   }
 
   @override
@@ -60,33 +102,140 @@ class FeedQuery {
     if (other is! FeedQuery || other.kind != kind || other.value != value) {
       return false;
     }
-    if (other.excludeTags.length != excludeTags.length) return false;
-    for (var i = 0; i < excludeTags.length; i++) {
-      if (other.excludeTags[i] != excludeTags[i]) return false;
-    }
-    return true;
+    return _sameList(other.tagIds, tagIds) &&
+        _sameList(other.categoryIds, categoryIds) &&
+        _sameList(other.modelIds, modelIds) &&
+        _sameList(other.excludeTags, excludeTags);
   }
 
   @override
-  int get hashCode => Object.hash(kind, value, Object.hashAll(excludeTags));
+  int get hashCode => Object.hash(
+        kind,
+        value,
+        Object.hashAll(tagIds),
+        Object.hashAll(categoryIds),
+        Object.hashAll(modelIds),
+        Object.hashAll(excludeTags),
+      );
 
   @override
-  String toString() =>
-      'FeedQuery(${kind.name}, "$value", exclude: $excludeTags)';
+  String toString() => 'FeedQuery(${kind.name}, "$value", '
+      'tags: $tagIds, cats: $categoryIds, models: $modelIds, '
+      'exclude: $excludeTags)';
+
+  static bool _sameList(List<String> a, List<String> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
 }
 
 enum FeedKind { latest, mostPopular, topRated, search, tag }
 
-/// The site expects spaces as `+` inside the search path; `%20` is rejected.
-String encodeSearchTerm(String raw) {
-  final words = raw.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty);
-  return words.map(Uri.encodeComponent).join('+');
-}
-
+/// Lowercase slug, the form tag ids resolve to on the site.
 String tagSlug(String raw) {
   return raw
       .trim()
       .toLowerCase()
       .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
       .replaceAll(RegExp(r'^-+|-+$'), '');
+}
+
+/// A tag / category / artist as the site's json endpoints describe it.
+class FilterTerm {
+  const FilterTerm({
+    required this.id,
+    required this.title,
+    this.total = 0,
+  });
+
+  final String id;
+  final String title;
+  final int total;
+
+  FeedQuery applyTo(FeedQuery query, FilterTermKind kind) {
+    switch (kind) {
+      case FilterTermKind.tag:
+        return FeedQuery.search(
+          query.value,
+          tagIds: [...query.tagIds, id],
+          categoryIds: query.categoryIds,
+          modelIds: query.modelIds,
+          excludeTags: query.excludeTags,
+        );
+      case FilterTermKind.category:
+        return FeedQuery.search(
+          query.value,
+          tagIds: query.tagIds,
+          categoryIds: [...query.categoryIds, id],
+          modelIds: query.modelIds,
+          excludeTags: query.excludeTags,
+        );
+      case FilterTermKind.model:
+        return FeedQuery.search(
+          query.value,
+          tagIds: query.tagIds,
+          categoryIds: query.categoryIds,
+          modelIds: [...query.modelIds, id],
+          excludeTags: query.excludeTags,
+        );
+    }
+  }
+}
+
+enum FilterTermKind { tag, category, model }
+
+/// The search page's filter state: three include columns plus tag exclusion.
+class SearchFilters {
+  const SearchFilters({
+    this.keyword = '',
+    this.tags = const <FilterTerm>[],
+    this.categories = const <FilterTerm>[],
+    this.models = const <FilterTerm>[],
+    this.excludedTags = const <FilterTerm>[],
+  });
+
+  final String keyword;
+  final List<FilterTerm> tags;
+  final List<FilterTerm> categories;
+  final List<FilterTerm> models;
+  final List<FilterTerm> excludedTags;
+
+  int get activeCount =>
+      tags.length + categories.length + models.length + excludedTags.length;
+
+  bool get isEmpty =>
+      keyword.trim().isEmpty &&
+      tags.isEmpty &&
+      categories.isEmpty &&
+      models.isEmpty &&
+      excludedTags.isEmpty;
+
+  SearchFilters copyWith({
+    String? keyword,
+    List<FilterTerm>? tags,
+    List<FilterTerm>? categories,
+    List<FilterTerm>? models,
+    List<FilterTerm>? excludedTags,
+  }) {
+    return SearchFilters(
+      keyword: keyword ?? this.keyword,
+      tags: tags ?? this.tags,
+      categories: categories ?? this.categories,
+      models: models ?? this.models,
+      excludedTags: excludedTags ?? this.excludedTags,
+    );
+  }
+
+  FeedQuery toQuery() {
+    return FeedQuery.search(
+      keyword,
+      tagIds: tags.map((t) => t.id).toList(),
+      categoryIds: categories.map((t) => t.id).toList(),
+      modelIds: models.map((t) => t.id).toList(),
+      excludeTags: excludedTags.map((t) => t.title).toList(),
+    );
+  }
 }

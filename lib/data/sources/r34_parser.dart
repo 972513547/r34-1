@@ -158,7 +158,7 @@ VideoDetail parseDetail(
 
   final uploader = _firstNonEmpty([
     document.querySelector('.vp-credits a[href*="/members/"]')?.text ?? '',
-    '${flashvars['video_models'] ?? ''}',
+    flashvars['video_models'] ?? '',
   ]).trim();
 
   return VideoDetail(

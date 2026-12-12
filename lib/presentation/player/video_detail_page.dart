@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/models/feed_query.dart';
 import '../../data/models/video_detail.dart';
+import '../../providers/history_providers.dart';
 import '../../providers/video_providers.dart';
 
 class VideoDetailPage extends ConsumerWidget {
@@ -79,6 +80,16 @@ class _DetailViewState extends ConsumerState<_DetailView>
     with SingleTickerProviderStateMixin {
   late final TabController _tabs = TabController(length: 3, vsync: this);
   bool _descriptionOpen = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Opening the detail page is what counts as a view.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(historyProvider.notifier).record(widget.detail.toVideoModel());
+    });
+  }
 
   @override
   void dispose() {

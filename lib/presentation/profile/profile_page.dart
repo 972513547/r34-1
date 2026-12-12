@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../providers/history_providers.dart';
 import '../../providers/settings_providers.dart';
 import '../../providers/video_providers.dart';
 
@@ -12,6 +13,7 @@ class ProfilePage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final favCount = ref.watch(favoritesProvider).length;
+    final historyCount = ref.watch(historyProvider).length;
     final columns = ref.watch(appSettingsProvider).columns;
     final sort = ref.watch(appSettingsProvider).defaultSort;
 
@@ -41,6 +43,14 @@ class ProfilePage extends ConsumerWidget {
           leading: Icon(Icons.cloud_outlined),
           title: Text('数据来源'),
           subtitle: Text('实时请求公开列表页并解析 HTML，不使用本地样例数据'),
+        ),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.history),
+          title: const Text('浏览历史'),
+          subtitle: Text('$historyCount 条'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => context.push('/history'),
         ),
         ListTile(
           contentPadding: EdgeInsets.zero,

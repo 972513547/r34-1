@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/models/feed_query.dart';
 import '../../providers/settings_providers.dart';
+import '../../providers/history_providers.dart';
 import '../../providers/video_providers.dart';
 
 class SettingsPage extends ConsumerWidget {
@@ -140,6 +141,16 @@ class SettingsPage extends ConsumerWidget {
                 if (confirmed != true) return;
                 await ref.read(favoritesProvider.notifier).clear();
               },
+            ),
+            const Divider(height: 1),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.history),
+              title: const Text('清空浏览历史'),
+              subtitle: Text(
+                '当前 ${ref.watch(historyProvider).length} 条',
+              ),
+              onTap: () => ref.read(historyProvider.notifier).clear(),
             ),
             const Divider(height: 1),
             ListTile(

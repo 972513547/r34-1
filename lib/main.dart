@@ -8,6 +8,7 @@ import 'presentation/common/age_gate_page.dart';
 import 'presentation/common/shell_page.dart';
 import 'presentation/favorites/favorites_page.dart';
 import 'presentation/home/home_page.dart';
+import 'presentation/history/history_page.dart';
 import 'presentation/player/play_route_page.dart';
 import 'presentation/player/video_detail_page.dart';
 import 'presentation/profile/profile_page.dart';
@@ -65,6 +66,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/settings',
         parentNavigatorKey: _rootNavigatorKey,
         builder: (context, state) => const SettingsPage(),
+      ),
+      GoRoute(
+        path: '/history',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const HistoryPage(),
       ),
       ShellRoute(
         navigatorKey: _shellNavigatorKey,

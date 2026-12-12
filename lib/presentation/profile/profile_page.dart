@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../providers/settings_providers.dart';
 import '../../providers/video_providers.dart';
 
 class ProfilePage extends ConsumerWidget {
@@ -10,6 +12,8 @@ class ProfilePage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final favCount = ref.watch(favoritesProvider).length;
+    final columns = ref.watch(appSettingsProvider).columns;
+    final sort = ref.watch(appSettingsProvider).defaultSort;
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -24,6 +28,14 @@ class ProfilePage extends ConsumerWidget {
           subtitle: Text('18+ 个人客户端 · 无账号体系'),
         ),
         const Divider(),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.settings_outlined),
+          title: const Text('设置'),
+          subtitle: Text('每行 $columns 个 · 默认排序 ${sort.label}'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => context.push('/settings'),
+        ),
         const ListTile(
           contentPadding: EdgeInsets.zero,
           leading: Icon(Icons.cloud_outlined),
@@ -49,13 +61,6 @@ class ProfilePage extends ConsumerWidget {
           '此类客户端无法上架 Google Play / App Store，只能侧载。\n'
           '仅限 18+ 个人使用。',
           style: TextStyle(color: AppTheme.muted, height: 1.6),
-        ),
-        const SizedBox(height: 24),
-        OutlinedButton(
-          onPressed: () async {
-            await ref.read(ageConfirmedProvider.notifier).reset();
-          },
-          child: const Text('重置年龄确认（下次启动将再次询问）'),
         ),
       ],
     );

@@ -83,6 +83,11 @@ class FavoritesNotifier extends StateNotifier<List<VideoModel>> {
 
   bool contains(String id) => state.any((v) => v.id == id);
 
+  Future<void> clear() async {
+    state = const <VideoModel>[];
+    await _prefs.remove(_key);
+  }
+
   Future<void> toggle(VideoModel video) async {
     if (contains(video.id)) {
       state = state.where((v) => v.id != video.id).toList();

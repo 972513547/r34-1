@@ -5,14 +5,6 @@ import 'package:go_router/go_router.dart';
 import '../../data/models/video_model.dart';
 import '../theme/app_theme.dart';
 
-const SliverGridDelegateWithFixedCrossAxisCount videoGridDelegate =
-    SliverGridDelegateWithFixedCrossAxisCount(
-  crossAxisCount: 2,
-  mainAxisSpacing: 12,
-  crossAxisSpacing: 12,
-  childAspectRatio: 0.78,
-);
-
 class VideoCard extends StatelessWidget {
   const VideoCard({super.key, required this.video});
 

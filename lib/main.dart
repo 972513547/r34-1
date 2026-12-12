@@ -12,6 +12,7 @@ import 'presentation/player/play_route_page.dart';
 import 'presentation/player/video_detail_page.dart';
 import 'presentation/profile/profile_page.dart';
 import 'presentation/search/search_page.dart';
+import 'presentation/settings/settings_page.dart';
 import 'providers/video_providers.dart';
 
 Future<void> main() async {
@@ -59,6 +60,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => PlayRoutePage(
           pageUrl: state.uri.queryParameters['u'] ?? '',
         ),
+      ),
+      GoRoute(
+        path: '/settings',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const SettingsPage(),
       ),
       ShellRoute(
         navigatorKey: _shellNavigatorKey,

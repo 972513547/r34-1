@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../data/models/video_detail.dart';
 import '../../data/sources/r34_api.dart';
+import '../../providers/settings_providers.dart';
 
-class StreamPlayerPage extends StatefulWidget {
+class StreamPlayerPage extends ConsumerStatefulWidget {
   const StreamPlayerPage({
     super.key,
     required this.title,
@@ -17,10 +19,10 @@ class StreamPlayerPage extends StatefulWidget {
   final List<VideoSource> sources;
 
   @override
-  State<StreamPlayerPage> createState() => _StreamPlayerPageState();
+  ConsumerState<StreamPlayerPage> createState() => _StreamPlayerPageState();
 }
 
-class _StreamPlayerPageState extends State<StreamPlayerPage> {
+class _StreamPlayerPageState extends ConsumerState<StreamPlayerPage> {
   static const List<double> _speeds = [0.5, 0.75, 1, 1.25, 1.5, 2];
 
   /// Dragging across the full player width jumps this many seconds.
@@ -32,6 +34,9 @@ class _StreamPlayerPageState extends State<StreamPlayerPage> {
   bool _loading = true;
   Duration _resumeAt = Duration.zero;
   double _speed = 1;
+  bool _autoPlay = true;
+  bool _dragSeekEnabled = true;
+  bool _preferHighestQuality = true;
 
   bool _dragging = false;
   double _dragStartX = 0;
@@ -46,7 +51,17 @@ class _StreamPlayerPageState extends State<StreamPlayerPage> {
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.landscapeRight,
     ]);
-    _open(widget.sources.isEmpty ? null : widget.sources.last);
+    final settings = ref.read(appSettingsProvider);
+    _speed = settings.defaultSpeed;
+    _autoPlay = settings.autoPlay;
+    _dragSeekEnabled = settings.dragSeekEnabled;
+    _preferHighestQuality = settings.preferHighestQuality;
+    _open(_initialSource());
+  }
+
+  VideoSource? _initialSource() {
+    if (widget.sources.isEmpty) return null;
+    return _preferHighestQuality ? widget.sources.last : widget.sources.first;
   }
 
   @override
@@ -88,7 +103,9 @@ class _StreamPlayerPageState extends State<StreamPlayerPage> {
       if (_resumeAt > Duration.zero) {
         await controller.seekTo(_resumeAt);
       }
-      await controller.play();
+      if (_autoPlay) {
+        await controller.play();
+      }
       final previous = _controller;
       setState(() {
         _controller = controller;
@@ -120,6 +137,7 @@ class _StreamPlayerPageState extends State<StreamPlayerPage> {
   }
 
   void _onDragStart(DragStartDetails details) {
+    if (!_dragSeekEnabled) return;
     final controller = _controller;
     if (controller == null || !controller.value.isInitialized) return;
     _dragStartX = details.localPosition.dx;
@@ -261,11 +279,12 @@ class _StreamPlayerPageState extends State<StreamPlayerPage> {
     return LayoutBuilder(
       builder: (context, constraints) => GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onHorizontalDragStart: _onDragStart,
-        onHorizontalDragUpdate: (details) =>
-            _onDragUpdate(details, constraints.maxWidth),
-        onHorizontalDragEnd: (_) => _onDragEnd(),
-        onHorizontalDragCancel: _onDragEnd,
+        onHorizontalDragStart: _dragSeekEnabled ? _onDragStart : null,
+        onHorizontalDragUpdate: _dragSeekEnabled
+            ? (details) => _onDragUpdate(details, constraints.maxWidth)
+            : null,
+        onHorizontalDragEnd: _dragSeekEnabled ? (_) => _onDragEnd() : null,
+        onHorizontalDragCancel: _dragSeekEnabled ? _onDragEnd : null,
         child: Stack(
           alignment: Alignment.center,
           children: [

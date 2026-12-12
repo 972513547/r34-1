@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../providers/settings_providers.dart';
 import '../../providers/video_providers.dart';
 import '../theme/app_theme.dart';
 import 'video_card.dart';
 
-class VideoFeedView extends StatefulWidget {
+class VideoFeedView extends ConsumerStatefulWidget {
   const VideoFeedView({
     super.key,
     required this.state,
@@ -26,7 +28,7 @@ class VideoFeedView extends StatefulWidget {
   State<VideoFeedView> createState() => _VideoFeedViewState();
 }
 
-class _VideoFeedViewState extends State<VideoFeedView> {
+class _VideoFeedViewState extends ConsumerState<VideoFeedView> {
   final _scrollController = ScrollController();
 
   @override
@@ -51,6 +53,7 @@ class _VideoFeedViewState extends State<VideoFeedView> {
   Widget build(BuildContext context) {
     final state = widget.state;
     final paged = widget.paged;
+    final columns = ref.watch(appSettingsProvider).columns;
     if (state.loading && state.isEmpty) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -92,7 +95,12 @@ class _VideoFeedViewState extends State<VideoFeedView> {
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
               sliver: SliverGrid(
-                gridDelegate: videoGridDelegate,
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: columns,
+                  mainAxisSpacing: 12,
+                  crossAxisSpacing: 12,
+                  childAspectRatio: columns == 2 ? 0.78 : 0.72,
+                ),
                 delegate: SliverChildBuilderDelegate(
                   (context, index) => VideoCard(video: state.items[index]),
                   childCount: state.items.length,

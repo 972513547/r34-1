@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/video_feed_view.dart';
 import '../../data/models/feed_query.dart';
+import '../../providers/settings_providers.dart';
 import '../../providers/video_providers.dart';
 
 class SearchPage extends ConsumerStatefulWidget {
@@ -20,6 +21,12 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   void initState() {
     super.initState();
     _controller.text = ref.read(searchFiltersProvider).keyword;
+    final preferred = ref.read(appSettingsProvider).defaultSort;
+    if (preferred != SearchSort.newest) {
+      final filters = ref.read(searchFiltersProvider);
+      ref.read(searchFiltersProvider.notifier).state =
+          filters.copyWith(sort: preferred);
+    }
   }
 
   @override

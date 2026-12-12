@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:html/parser.dart' as html_parser;
 import 'package:r34_client/data/models/feed_query.dart';
 import 'package:r34_client/data/sources/r34_parser.dart';
 
@@ -165,17 +166,21 @@ void main() {
 
   group('parsePopupTags', () {
     test('reads tag names and skips download links', () {
-      final tags = parsePopupTags(
+      final document = html_parser.parse(
         '<div><a class="tag_item" href="/tags/vore/">vore</a>'
         '<a class="tag_item tag_item_download" href="/tags/dl/">dl</a>'
         '<a class="tag_item" href="/tags/small-penis-humiliation/">'
-        'small penis humiliation</a></div>',
+        'small penis humiliation</a>'
+        '<a class="item video_meta_pill" href="/categories/virt-a-mate/">'
+        'Virt-A-Mate</a></div>',
       );
+      final tags = parseTags(document);
       expect(tags, ['vore', 'small penis humiliation']);
       expect(tags.map(tagSlug).toSet(), {
         'vore',
         'small-penis-humiliation',
       });
+      expect(parseCategorySlugs(document), {'virt-a-mate'});
     });
   });
 }

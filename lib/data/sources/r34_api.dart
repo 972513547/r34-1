@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
+import 'package:html/parser.dart' as html_parser;
 
 import '../models/feed_query.dart';
 import '../models/video_detail.dart';
@@ -21,6 +22,14 @@ class FeedPage {
 
   final List<VideoModel> items;
   final bool hasMore;
+}
+
+/// What a single video carries: used by the client-side exclude filters.
+class VideoFacets {
+  const VideoFacets({required this.tags, required this.categories});
+
+  final Set<String> tags;
+  final Set<String> categories;
 }
 
 /// Talks to the public HTML pages of the site and hands them to the parser.
@@ -120,17 +129,22 @@ class R34Api {
     return detail;
   }
 
-  /// Tag slugs of one video, read from the light popup fragment.
+  /// Tag and category slugs of one video, read from the light popup fragment.
   ///
   /// The site ignores every exclude-style query parameter, so this is the only
-  /// reliable way to know what a card is tagged with before hiding it.
-  Future<Set<String>> fetchVideoTagSlugs(String pageUrl) async {
+  /// reliable way to know what a card carries before hiding it. One request
+  /// feeds both filters.
+  Future<VideoFacets> fetchVideoFacets(String pageUrl) async {
     final id = _videoIdOf(pageUrl);
     if (id.isEmpty) {
       throw R34ApiException('无法从地址解析视频 ID：$pageUrl');
     }
     final html = await _getHtml('/popup-video/$id/?popup_id=1');
-    return parsePopupTags(html).map(tagSlug).toSet();
+    final document = html_parser.parse(html);
+    return VideoFacets(
+      tags: parseTags(document).map(tagSlug).toSet(),
+      categories: parseCategorySlugs(document),
+    );
   }
 
   static String _videoIdOf(String pageUrl) {

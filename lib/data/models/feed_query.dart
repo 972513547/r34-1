@@ -7,6 +7,7 @@ class FeedQuery {
     this.categoryIds = const <String>[],
     this.modelIds = const <String>[],
     this.excludeTags = const <String>[],
+    this.excludeCategories = const <String>[],
   });
 
   const FeedQuery.latest() : this._(FeedKind.latest, '');
@@ -21,6 +22,7 @@ class FeedQuery {
     List<String> categoryIds = const <String>[],
     List<String> modelIds = const <String>[],
     List<String> excludeTags = const <String>[],
+    List<String> excludeCategories = const <String>[],
   }) : this._(
           FeedKind.search,
           value,
@@ -28,6 +30,7 @@ class FeedQuery {
           categoryIds: categoryIds,
           modelIds: modelIds,
           excludeTags: excludeTags,
+          excludeCategories: excludeCategories,
         );
 
   const FeedQuery.tag(String tag) : this._(FeedKind.tag, tag);
@@ -42,13 +45,17 @@ class FeedQuery {
   /// this client can reach, so the filter runs after each page loads.
   final List<String> excludeTags;
 
-  bool get hasExcludes => excludeTags.isNotEmpty;
+  /// Category slugs dropped the same way, from the same popup fragment.
+  final List<String> excludeCategories;
+
+  bool get hasExcludes =>
+      excludeTags.isNotEmpty || excludeCategories.isNotEmpty;
 
   bool get hasFilters =>
       tagIds.isNotEmpty ||
       categoryIds.isNotEmpty ||
       modelIds.isNotEmpty ||
-      excludeTags.isNotEmpty;
+      hasExcludes;
 
   String get label {
     switch (kind) {
@@ -105,7 +112,8 @@ class FeedQuery {
     return _sameList(other.tagIds, tagIds) &&
         _sameList(other.categoryIds, categoryIds) &&
         _sameList(other.modelIds, modelIds) &&
-        _sameList(other.excludeTags, excludeTags);
+        _sameList(other.excludeTags, excludeTags) &&
+        _sameList(other.excludeCategories, excludeCategories);
   }
 
   @override
@@ -116,12 +124,13 @@ class FeedQuery {
         Object.hashAll(categoryIds),
         Object.hashAll(modelIds),
         Object.hashAll(excludeTags),
+        Object.hashAll(excludeCategories),
       );
 
   @override
   String toString() => 'FeedQuery(${kind.name}, "$value", '
       'tags: $tagIds, cats: $categoryIds, models: $modelIds, '
-      'exclude: $excludeTags)';
+      'exclude: $excludeTags, excludeCats: $excludeCategories)';
 
   static bool _sameList(List<String> a, List<String> b) {
     if (a.length != b.length) return false;
@@ -195,6 +204,7 @@ class SearchFilters {
     this.categories = const <FilterTerm>[],
     this.models = const <FilterTerm>[],
     this.excludedTags = const <FilterTerm>[],
+    this.excludedCategories = const <FilterTerm>[],
   });
 
   final String keyword;
@@ -202,16 +212,22 @@ class SearchFilters {
   final List<FilterTerm> categories;
   final List<FilterTerm> models;
   final List<FilterTerm> excludedTags;
+  final List<FilterTerm> excludedCategories;
 
   int get activeCount =>
-      tags.length + categories.length + models.length + excludedTags.length;
+      tags.length +
+      categories.length +
+      models.length +
+      excludedTags.length +
+      excludedCategories.length;
 
   bool get isEmpty =>
       keyword.trim().isEmpty &&
       tags.isEmpty &&
       categories.isEmpty &&
       models.isEmpty &&
-      excludedTags.isEmpty;
+      excludedTags.isEmpty &&
+      excludedCategories.isEmpty;
 
   SearchFilters copyWith({
     String? keyword,
@@ -219,6 +235,7 @@ class SearchFilters {
     List<FilterTerm>? categories,
     List<FilterTerm>? models,
     List<FilterTerm>? excludedTags,
+    List<FilterTerm>? excludedCategories,
   }) {
     return SearchFilters(
       keyword: keyword ?? this.keyword,
@@ -226,6 +243,7 @@ class SearchFilters {
       categories: categories ?? this.categories,
       models: models ?? this.models,
       excludedTags: excludedTags ?? this.excludedTags,
+      excludedCategories: excludedCategories ?? this.excludedCategories,
     );
   }
 
@@ -236,6 +254,7 @@ class SearchFilters {
       categoryIds: categories.map((t) => t.id).toList(),
       modelIds: models.map((t) => t.id).toList(),
       excludeTags: excludedTags.map((t) => t.title).toList(),
+      excludeCategories: excludedCategories.map((t) => t.title).toList(),
     );
   }
 }

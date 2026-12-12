@@ -185,26 +185,38 @@ class FeedNotifier extends StateNotifier<FeedState> {
 
   Future<List<VideoModel>> _dropExcluded(List<VideoModel> items) async {
     if (!query.hasExcludes) return items;
-    final excluded = query.excludeTags.map(tagSlug).toSet();
+    final excludedTags = query.excludeTags.map(tagSlug).toSet();
+    final excludedCategories = query.excludeCategories.map(tagSlug).toSet();
+    final needsTags = excludedTags.isNotEmpty;
+    final needsCategories = excludedCategories.isNotEmpty;
     const batch = 4;
     final kept = <VideoModel>[];
     for (var i = 0; i < items.length; i += batch) {
       final slice = items.skip(i).take(batch).toList();
-      final tags = await Future.wait(
+      final lookups = await Future.wait(
         slice.map((item) async {
           try {
-            return await _api.fetchVideoTagSlugs(item.detailUrl);
+            return await _api.fetchVideoFacets(item.detailUrl);
           } catch (_) {
             return null;
           }
         }),
       );
       for (var j = 0; j < slice.length; j++) {
-        final slugs = tags[j];
+        final facets = lookups[j];
         // A failed lookup keeps the card: hiding it would be a silent data loss.
-        if (slugs == null || slugs.intersection(excluded).isEmpty) {
+        if (facets == null) {
           kept.add(slice[j]);
+          continue;
         }
+        if (needsTags && facets.tags.intersection(excludedTags).isNotEmpty) {
+          continue;
+        }
+        if (needsCategories &&
+            facets.categories.intersection(excludedCategories).isNotEmpty) {
+          continue;
+        }
+        kept.add(slice[j]);
       }
     }
     return kept;

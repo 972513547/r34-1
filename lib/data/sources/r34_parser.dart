@@ -19,9 +19,20 @@ List<String> parseTags(Document document) {
   return tags;
 }
 
-/// Parses the popup fragment the site uses for card overlays.
-List<String> parsePopupTags(String html) {
-  return parseTags(html_parser.parse(html));
+/// Category slugs (`/categories/<slug>/`) shown as pills on the video page.
+Set<String> parseCategorySlugs(Document document) {
+  final slugs = <String>{};
+  for (final node in document.querySelectorAll('a[href*="/categories/"]')) {
+    final href = node.attributes['href'] ?? '';
+    final uri = Uri.tryParse(href);
+    if (uri == null) continue;
+    final segments = uri.pathSegments;
+    final index = segments.indexOf('categories');
+    if (index < 0 || index + 1 >= segments.length) continue;
+    final slug = segments[index + 1].trim().toLowerCase();
+    if (slug.isNotEmpty) slugs.add(slug);
+  }
+  return slugs;
 }
 
 /// Parses one listing page (`/latest-updates/`, `/search/<q>/`, `/tags/<tag>/`).

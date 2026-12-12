@@ -116,9 +116,10 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                 ),
               ],
               const Spacer(),
-              if (filters.excludedTags.isNotEmpty)
+              if (filters.excludedTags.isNotEmpty ||
+                  filters.excludedCategories.isNotEmpty)
                 Text(
-                  '排除 ${filters.excludedTags.length} 个标签',
+                  '排除 ${filters.excludedTags.length + filters.excludedCategories.length} 项',
                   style: const TextStyle(fontSize: 12, color: AppTheme.muted),
                 ),
             ],
@@ -170,6 +171,18 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                     onDeleted: () {
                       final next = filters.copyWith(
                         excludedTags: filters.excludedTags
+                            .where((t) => t.id != term.id)
+                            .toList(),
+                      );
+                      ref.read(searchFiltersProvider.notifier).state = next;
+                    },
+                  ),
+                for (final term in filters.excludedCategories)
+                  _ActiveChip(
+                    label: '- ${term.title}',
+                    onDeleted: () {
+                      final next = filters.copyWith(
+                        excludedCategories: filters.excludedCategories
                             .where((t) => t.id != term.id)
                             .toList(),
                       );
@@ -311,8 +324,13 @@ class _FilterColumns extends StatelessWidget {
             title: '分类',
             kind: FilterTermKind.category,
             selected: draft.categories,
-            onChanged: (selected, _) =>
-                onChanged(draft.copyWith(categories: selected)),
+            excluded: draft.excludedCategories,
+            onChanged: (selected, excluded) => onChanged(
+              draft.copyWith(
+                categories: selected,
+                excludedCategories: excluded,
+              ),
+            ),
           ),
         ),
         const VerticalDivider(width: 1),
@@ -443,6 +461,11 @@ class _FilterColumnState extends ConsumerState<_FilterColumn> {
                 const Text(
                   '− 表示排除',
                   style: TextStyle(fontSize: 10, color: AppTheme.muted),
+                )
+              else if (widget.kind == FilterTermKind.category)
+                const Text(
+                  '− 表示排除',
+                  style: TextStyle(fontSize: 10, color: AppTheme.muted),
                 ),
             ],
           ),
@@ -527,7 +550,7 @@ class _FilterColumnState extends ConsumerState<_FilterColumn> {
                           ],
                         ),
                       ),
-                      if (widget.kind == FilterTermKind.tag)
+                      if (widget.kind != FilterTermKind.model)
                         InkWell(
                           onTap: () => _toggleExclude(term),
                           child: Padding(

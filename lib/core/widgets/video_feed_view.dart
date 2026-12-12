@@ -1,0 +1,113 @@
+import 'package:flutter/material.dart';
+
+import '../../providers/video_providers.dart';
+import '../theme/app_theme.dart';
+import 'video_card.dart';
+
+class VideoFeedView extends StatelessWidget {
+  const VideoFeedView({
+    super.key,
+    required this.state,
+    required this.onLoadMore,
+    required this.onRefresh,
+    required this.onRetry,
+  });
+
+  final FeedState state;
+  final Future<void> Function() onLoadMore;
+  final Future<void> Function() onRefresh;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    if (state.loading && state.isEmpty) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (state.error != null && state.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(state.error!, textAlign: TextAlign.center),
+              const SizedBox(height: 12),
+              FilledButton(onPressed: onRetry, child: const Text('重试')),
+            ],
+          ),
+        ),
+      );
+    }
+    if (state.isEmpty) {
+      return const Center(
+        child: Text('没有内容', style: TextStyle(color: AppTheme.muted)),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: onRefresh,
+      child: NotificationListener<ScrollNotification>(
+        onNotification: (notification) {
+          if (notification.metrics.extentAfter < 600 && state.moreError == null) {
+            onLoadMore();
+          }
+          return false;
+        },
+        child: CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+              sliver: SliverGrid(
+                gridDelegate: videoGridDelegate,
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) => VideoCard(video: state.items[index]),
+                  childCount: state.items.length,
+                ),
+              ),
+            ),
+            SliverToBoxAdapter(child: _footer()),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _footer() {
+    if (state.loadingMore) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 20),
+        child: Center(
+          child: SizedBox(
+            width: 22,
+            height: 22,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+        ),
+      );
+    }
+    if (state.moreError != null) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Center(
+          child: TextButton(
+            onPressed: onLoadMore,
+            child: Text('${state.moreError} · 点按重试'),
+          ),
+        ),
+      );
+    }
+    if (!state.hasMore) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 18),
+        child: Center(
+          child: Text(
+            '已到最后一页',
+            style: TextStyle(color: AppTheme.muted, fontSize: 12),
+          ),
+        ),
+      );
+    }
+    return const SizedBox(height: 24);
+  }
+}

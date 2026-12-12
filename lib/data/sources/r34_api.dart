@@ -1,0 +1,120 @@
+import 'package:dio/dio.dart';
+
+import '../models/feed_query.dart';
+import '../models/video_detail.dart';
+import '../models/video_model.dart';
+import 'r34_parser.dart';
+
+class R34ApiException implements Exception {
+  R34ApiException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+class FeedPage {
+  const FeedPage({required this.items, required this.hasMore});
+
+  final List<VideoModel> items;
+  final bool hasMore;
+}
+
+/// Talks to the public HTML pages of the site and hands them to the parser.
+class R34Api {
+  R34Api({Dio? dio, this.baseUrl = defaultBaseUrl})
+      : _dio = dio ??
+            Dio(
+              BaseOptions(
+                baseUrl: baseUrl,
+                connectTimeout: const Duration(seconds: 12),
+                receiveTimeout: const Duration(seconds: 20),
+                responseType: ResponseType.plain,
+                headers: requestHeaders,
+              ),
+            );
+
+  static const String mobileUserAgent =
+      'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 '
+      '(KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36';
+
+  static const Map<String, String> requestHeaders = {
+    'User-Agent': mobileUserAgent,
+    'Accept':
+        'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
+    'Accept-Language': 'en-US,en;q=0.9',
+  };
+
+  static const Map<String, String> mediaHeaders = {
+    'User-Agent': mobileUserAgent,
+    'Referer': '$defaultBaseUrl/',
+  };
+
+  static const int pageSize = 24;
+
+  final String baseUrl;
+  final Dio _dio;
+
+  Future<FeedPage> fetchFeed(FeedQuery query, int page) async {
+    final html = await _getHtml(query.pathForPage(page));
+    final items = parseListing(html, baseUrl: baseUrl);
+    return FeedPage(items: items, hasMore: items.length >= pageSize);
+  }
+
+  Future<VideoDetail> fetchDetail(String pageUrl) async {
+    final uri = Uri.tryParse(pageUrl.trim());
+    if (uri == null ||
+        !uri.hasScheme ||
+        (uri.scheme != 'http' && uri.scheme != 'https')) {
+      throw R34ApiException('详情地址无效：$pageUrl');
+    }
+    final html = await _getHtml(uri.toString());
+    final detail =
+        parseDetail(html, pageUrl: uri.toString(), baseUrl: baseUrl);
+    if (detail.sources.isEmpty) {
+      throw R34ApiException('已打开详情页，但没有解析到视频地址（可能需要登录或页面结构变了）');
+    }
+    return detail;
+  }
+
+  Future<String> _getHtml(String pathOrUrl) async {
+    try {
+      final response = await _dio.get<String>(pathOrUrl);
+      final html = response.data ?? '';
+      if (response.statusCode != 200 || html.trim().isEmpty) {
+        throw R34ApiException('站点返回空页面（HTTP ${response.statusCode}）');
+      }
+      if (_looksLikeChallenge(html)) {
+        throw R34ApiException('站点返回了反爬验证页，稍后重试');
+      }
+      return html;
+    } on DioException catch (error) {
+      throw R34ApiException(_describe(error));
+    }
+  }
+
+  bool _looksLikeChallenge(String html) {
+    final lower = html.toLowerCase();
+    return lower.contains('ddos-guard') && lower.contains('checking your browser');
+  }
+
+  String _describe(DioException error) {
+    final status = error.response?.statusCode;
+    if (status == 403) return '站点返回 403：这次请求被拦截（反爬或地区限制）';
+    if (status == 404) return '页面不存在（404）';
+    if (status != null && status >= 500) return '站点服务异常（HTTP $status）';
+    if (status != null) return '请求失败（HTTP $status）';
+
+    switch (error.type) {
+      case DioExceptionType.connectionTimeout:
+      case DioExceptionType.sendTimeout:
+      case DioExceptionType.receiveTimeout:
+        return '请求超时，检查网络后重试';
+      case DioExceptionType.connectionError:
+        return '无法连接站点，检查网络或代理';
+      default:
+        return '网络请求失败：${error.message ?? error.type.name}';
+    }
+  }
+}

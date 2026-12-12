@@ -1,0 +1,139 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:r34_client/data/models/feed_query.dart';
+import 'package:r34_client/data/sources/r34_parser.dart';
+
+void main() {
+  final listingHtml = File('test/fixtures/listing.html').readAsStringSync();
+  final detailHtml = File('test/fixtures/detail.html').readAsStringSync();
+
+  group('parseListing', () {
+    final items = parseListing(listingHtml);
+
+    test('reads both cards', () {
+      expect(items, hasLength(2));
+      expect(items.map((e) => e.id), ['4775885', '4775870']);
+    });
+
+    test('reads card fields', () {
+      final first = items.first;
+      expect(first.title, 'Roleplay with Futa Wife 2');
+      expect(first.duration, '1:18');
+      expect(first.views, 107);
+      expect(first.isHd, isTrue);
+      expect(first.badges, contains('Futa'));
+      expect(
+        first.detailUrl,
+        'https://rule34video.com/video/4775885/roleplay-with-futa-wife-2/',
+      );
+      expect(
+        first.thumbnailUrl,
+        'https://rule34video.com/contents/videos_screenshots/4775000/4775885/336x189/7.jpg',
+      );
+
+      final second = items[1];
+      expect(
+        second.title,
+        '(Quickie) Monster Fucked: Surprise! My friends roommate is an Oni!',
+      );
+      expect(second.duration, '1:14');
+      expect(second.views, 999);
+    });
+  });
+
+  group('parseDetail', () {
+    final detail = parseDetail(
+      detailHtml,
+      pageUrl:
+          'https://rule34video.com/video/4775885/roleplay-with-futa-wife-2/',
+    );
+
+    test('reads metadata', () {
+      expect(detail.id, '4775885');
+      expect(detail.title, 'Roleplay with Futa Wife 2');
+      expect(detail.duration, '1:18');
+      expect(detail.durationSeconds, 78);
+      expect(detail.views, 1384);
+      expect(detail.likes, 1);
+      expect(detail.uploadDate, '2026-12-12');
+      expect(detail.description, ':3');
+    });
+
+    test('reads tags, artist and uploader', () {
+      expect(detail.tags, contains('feminization'));
+      expect(detail.tags, contains('small penis humiliation'));
+      expect(detail.models, contains('FutaGeneration'));
+      expect(detail.uploader, 'futageneration');
+    });
+
+    test('builds quality list in ascending order', () {
+      expect(
+        detail.sources.map((s) => s.label).toList(),
+        ['360p', '480p', '720p', '1080p'],
+      );
+      expect(detail.sources.first.url, contains('4775885_360.mp4'));
+      expect(detail.sources.last.url, contains('4775885_1080p.mp4'));
+      expect(detail.bestSource?.label, '1080p');
+    });
+  });
+
+  group('helpers', () {
+    test('parseCompactInt', () {
+      expect(parseCompactInt('107'), 107);
+      expect(parseCompactInt('1,384'), 1384);
+      expect(parseCompactInt('1.4K'), 1400);
+      expect(parseCompactInt('22K'), 22000);
+      expect(parseCompactInt('Views: 16K'), 16000);
+    });
+
+    test('parseIsoDuration and parseClockSeconds', () {
+      expect(parseIsoDuration('PT0H1M18S'), 78);
+      expect(parseIsoDuration('PT1H2M3S'), 3723);
+      expect(parseClockSeconds('1:18'), 78);
+      expect(parseClockSeconds('1:02:03'), 3723);
+      expect(formatClock(78), '1:18');
+      expect(formatClock(3723), '1:02:03');
+    });
+
+    test('parseFlashvars tolerates single quotes', () {
+      final values = parseFlashvars(
+        "var flashvars = {video_id: '42', video_url_text: '360p'};",
+      );
+      expect(values['video_id'], '42');
+      expect(values['video_url_text'], '360p');
+    });
+  });
+
+  group('FeedQuery', () {
+    test('builds listing paths', () {
+      expect(const FeedQuery.latest().pathForPage(1), '/latest-updates/');
+      expect(const FeedQuery.latest().pathForPage(3), '/latest-updates/3/');
+      expect(const FeedQuery.mostPopular().pathForPage(2), '/most-popular/2/');
+      expect(const FeedQuery.topRated().pathForPage(1), '/top-rated/');
+    });
+
+    test('encodes search terms with plus', () {
+      expect(
+        const FeedQuery.search('big tits').pathForPage(1),
+        '/search/big+tits/',
+      );
+      expect(
+        const FeedQuery.search('big tits').pathForPage(2),
+        '/search/big+tits/2/',
+      );
+    });
+
+    test('slugs tags', () {
+      expect(
+        const FeedQuery.tag('Small Penis Humiliation').pathForPage(1),
+        '/tags/small-penis-humiliation/',
+      );
+    });
+
+    test('has value equality for the provider family', () {
+      expect(const FeedQuery.latest(), const FeedQuery.latest());
+      expect(const FeedQuery.search('a'), isNot(const FeedQuery.search('b')));
+    });
+  });
+}

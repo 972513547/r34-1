@@ -1,0 +1,26 @@
+name: r34_client
+description: R34 Client — 18+ personal Flutter client that parses the site's public pages.
+publish_to: "none"
+version: 2.0.0+2
+
+environment:
+  sdk: ">=3.3.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_riverpod: ^2.5.1
+  go_router: ^14.2.0
+  dio: ^5.4.3
+  html: ^0.15.4
+  cached_network_image: ^3.3.1
+  shared_preferences: ^2.2.3
+  video_player: ^2.9.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true

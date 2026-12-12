@@ -114,14 +114,25 @@ void main() {
       expect(const FeedQuery.topRated().pathForPage(1), '/top-rated/');
     });
 
-    test('encodes search terms in the query string', () {
+    test('encodes search terms in the path with an empty q', () {
       expect(
         const FeedQuery.search('big tits').pathForPage(1),
-        '/search/?q=big+tits',
+        '/search/big+tits/?q=',
       );
       expect(
-        const FeedQuery.search('cat').pathForPage(2),
-        '/search/?q=cat&from_videos=24',
+        const FeedQuery.search('hypnosis').pathForPage(4),
+        '/search/hypnosis/4/?q=',
+      );
+    });
+
+    test('pages filters by offset because the path page is ignored', () {
+      expect(
+        const FeedQuery.search('', tagIds: ['587']).pathForPage(3),
+        '/search/?tag_ids=all,587&from_videos=48',
+      );
+      expect(
+        const FeedQuery.search('cat', tagIds: ['587']).pathForPage(2),
+        '/search/cat/2/?tag_ids=all,587&q=',
       );
     });
 
@@ -140,7 +151,7 @@ void main() {
     test('keeps exclude tags in equality but out of the path', () {
       const withTag = FeedQuery.search('cat', excludeTags: ['vore']);
       const withOther = FeedQuery.search('cat', excludeTags: ['gore']);
-      expect(withTag.pathForPage(1), '/search/?q=cat');
+      expect(withTag.pathForPage(1), '/search/cat/?q=');
       expect(withTag, isNot(withOther));
       expect(withTag.hasExcludes, isTrue);
       expect(const FeedQuery.search('cat').hasExcludes, isFalse);
@@ -155,7 +166,7 @@ void main() {
       );
       expect(
         query.pathForPage(1),
-        '/search/?q=cat&tag_ids=all,587&category_ids=all,1&model_ids=639',
+        '/search/cat/?tag_ids=all,587&category_ids=all,1&model_ids=639&q=',
       );
       expect(
         const FeedQuery.search('', tagIds: ['587']).pathForPage(1),

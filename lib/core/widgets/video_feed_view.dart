@@ -4,7 +4,7 @@ import '../../providers/video_providers.dart';
 import '../theme/app_theme.dart';
 import 'video_card.dart';
 
-class VideoFeedView extends StatelessWidget {
+class VideoFeedView extends StatefulWidget {
   const VideoFeedView({
     super.key,
     required this.state,
@@ -23,7 +23,34 @@ class VideoFeedView extends StatelessWidget {
   final bool paged;
 
   @override
+  State<VideoFeedView> createState() => _VideoFeedViewState();
+}
+
+class _VideoFeedViewState extends State<VideoFeedView> {
+  final _scrollController = ScrollController();
+
+  @override
+  void didUpdateWidget(covariant VideoFeedView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // A new page replaces the whole grid, so staying at the old offset would
+    // leave the reader in the middle of unrelated results.
+    if (widget.paged && widget.state.page != oldWidget.state.page) {
+      if (_scrollController.hasClients) {
+        _scrollController.jumpTo(0);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final state = widget.state;
+    final paged = widget.paged;
     if (state.loading && state.isEmpty) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -36,7 +63,7 @@ class VideoFeedView extends StatelessWidget {
             children: [
               Text(state.error!, textAlign: TextAlign.center),
               const SizedBox(height: 12),
-              FilledButton(onPressed: onRetry, child: const Text('重试')),
+              FilledButton(onPressed: widget.onRetry, child: const Text('重试')),
             ],
           ),
         ),
@@ -49,16 +76,17 @@ class VideoFeedView extends StatelessWidget {
     }
 
     return RefreshIndicator(
-      onRefresh: onRefresh,
+      onRefresh: widget.onRefresh,
       child: NotificationListener<ScrollNotification>(
         onNotification: (notification) {
           if (paged) return false;
           if (notification.metrics.extentAfter < 600 && state.moreError == null) {
-            onLoadMore();
+            widget.onLoadMore();
           }
           return false;
         },
         child: CustomScrollView(
+          controller: _scrollController,
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
             SliverPadding(
@@ -71,14 +99,14 @@ class VideoFeedView extends StatelessWidget {
                 ),
               ),
             ),
-            SliverToBoxAdapter(child: _footer()),
+            SliverToBoxAdapter(child: _footer(state)),
           ],
         ),
       ),
     );
   }
 
-  Widget _footer() {
+  Widget _footer(FeedState state) {
     if (paged) return const SizedBox(height: 12);
     if (state.loadingMore) {
       return const Padding(
@@ -97,7 +125,7 @@ class VideoFeedView extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Center(
           child: TextButton(
-            onPressed: onLoadMore,
+            onPressed: widget.onLoadMore,
             child: Text('${state.moreError} · 点按重试'),
           ),
         ),

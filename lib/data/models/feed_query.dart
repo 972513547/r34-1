@@ -89,17 +89,38 @@ class FeedQuery {
     }
   }
 
-  /// The site pages by offset: `from_videos` counts items, not pages.
+  /// Paging shape depends on whether there is a keyword.
+  ///
+  /// * keyword -> `/search/<words>/<page>/?q=`, the empty `q=` is what keeps the
+  ///   path page from 404ing; the keyword already lives in the path.
+  /// * filters only -> `/search/?tag_ids=...&from_videos=<offset>`, because the
+  ///   path page is ignored once there is no keyword.
+  /// Mixing a keyword with `from_videos` 404s, so never combine them.
   String _searchPath(int page) {
-    final params = <String>[
-      if (value.trim().isNotEmpty) 'q=${Uri.encodeQueryComponent(value.trim())}',
+    final words = value
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .toList();
+    final filters = <String>[
       if (tagIds.isNotEmpty) 'tag_ids=all,${tagIds.join(',')}',
       if (categoryIds.isNotEmpty) 'category_ids=all,${categoryIds.join(',')}',
       if (modelIds.isNotEmpty) 'model_ids=${modelIds.join(',')}',
-      if (page > 1) 'from_videos=${(page - 1) * 24}',
     ];
-    if (params.isEmpty) return '/search/';
-    return '/search/?${params.join('&')}';
+
+    if (words.isEmpty) {
+      final params = <String>[
+        ...filters,
+        if (page > 1) 'from_videos=${(page - 1) * 24}',
+      ];
+      if (params.isEmpty) return '/search/';
+      return '/search/?${params.join('&')}';
+    }
+
+    final keywordPath = '${words.map(Uri.encodeComponent).join('+')}/';
+    final pagePart = page <= 1 ? '' : '$page/';
+    final params = <String>[...filters, 'q='];
+    return '/search/$keywordPath$pagePart?${params.join('&')}';
   }
 
   @override

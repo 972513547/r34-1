@@ -25,7 +25,7 @@ class VideoFeedView extends ConsumerStatefulWidget {
   final bool paged;
 
   @override
-  State<VideoFeedView> createState() => _VideoFeedViewState();
+  ConsumerState<VideoFeedView> createState() => _VideoFeedViewState();
 }
 
 class _VideoFeedViewState extends ConsumerState<VideoFeedView> {
